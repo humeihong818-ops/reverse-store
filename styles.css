@@ -62,9 +62,9 @@ button {
 
 .plain-icon {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   width: 40px;
-  padding: 12px 9px;
+  padding: 11px 9px;
   background: transparent;
   border: 0;
 }
@@ -82,6 +82,7 @@ button {
 
 .brand strong {
   font-size: 20px;
+  font-weight: 700;
   letter-spacing: 0;
 }
 
@@ -93,18 +94,30 @@ button {
 
 .bag-button {
   position: relative;
-  min-width: 54px;
-  height: 38px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
   color: var(--ink);
-  background: #fff;
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
   border-radius: 0;
+}
+
+.bag-button svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
 }
 
 .bag-button span {
   position: absolute;
-  top: -7px;
-  right: -7px;
+  top: 2px;
+  right: 0;
   display: grid;
   place-items: center;
   min-width: 20px;
@@ -122,11 +135,15 @@ main {
 
 .hero {
   position: relative;
-  min-height: 420px;
+  margin: 16px;
   padding: 26px 18px;
   display: grid;
   grid-template-columns: 1fr;
   align-content: start;
+  aspect-ratio: 4 / 5;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 8px;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.14) 42%, rgba(0, 0, 0, 0.28)),
     linear-gradient(135deg, #eeeae1, #9d9b92 52%, #33322f);
@@ -147,11 +164,11 @@ main {
 .hero-status {
   position: absolute;
   left: 18px;
-  bottom: 22px;
+  bottom: 18px;
   max-width: 100%;
   color: currentColor;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -172,7 +189,7 @@ main {
   border: 1px solid rgba(255, 255, 255, 0.42);
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   backdrop-filter: blur(12px);
 }
 
@@ -183,7 +200,7 @@ main {
   margin: 0;
   color: inherit;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -210,7 +227,7 @@ main {
   color: #fff;
   background: var(--ink);
   border: 1px solid var(--ink);
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .text-button {
@@ -227,7 +244,7 @@ main {
   color: #fff;
   background: #9f2f25;
   border: 1px solid #9f2f25;
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .view {
@@ -241,7 +258,7 @@ main {
 
 .section-title {
   display: flex;
-  align-items: end;
+  align-items: start;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
@@ -254,9 +271,18 @@ main {
 
 .section-title h2,
 .drawer-heading h2 {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: clamp(26px, 5vw, 42px);
   line-height: 1.06;
+}
+
+.section-title p {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-transform: none;
 }
 
 .drawer-heading span,
@@ -289,11 +315,13 @@ main {
 .tab,
 .chip {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 16px;
-  color: var(--ink);
-  background: #fff;
-  border: 1px solid var(--line);
+  min-height: 32px;
+  padding: 0 12px;
+  color: #6f6f6f;
+  background: #f3f3f3;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -302,6 +330,20 @@ main {
   color: #fff;
   background: var(--ink);
   border-color: var(--ink);
+}
+
+.empty-add-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 12px auto 0;
+  color: #8f8f8f;
+  background: transparent;
+  border: 0;
+  font-size: 36px;
+  font-weight: 200;
+  line-height: 1;
 }
 
 .product-grid {
@@ -313,6 +355,23 @@ main {
 .product-card {
   position: relative;
   min-width: 0;
+}
+
+.add-product-card {
+  color: #777;
+}
+
+.add-card-button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  color: #9a9a9a;
+  background: #f3f3f3;
+  border: 0;
+  font-size: 42px;
+  font-weight: 200;
+  line-height: 1;
 }
 
 .product-image {
@@ -474,11 +533,26 @@ main {
   background: transparent;
   border: 0;
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 500;
 }
 
 .bottom-nav button.active {
   color: var(--ink);
+}
+
+.bottom-nav svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.nav-icon-button {
+  display: grid;
+  place-items: center;
 }
 
 .drawer {
@@ -493,6 +567,10 @@ main {
 
 .small-drawer {
   max-width: 520px;
+}
+
+.category-drawer {
+  max-width: 620px;
 }
 
 .drawer::backdrop {
@@ -648,6 +726,60 @@ main {
   margin-top: 18px;
 }
 
+.category-menu {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.42fr) minmax(0, 0.58fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.category-primary,
+.category-secondary {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.category-primary[hidden],
+.category-secondary[hidden] {
+  display: none;
+}
+
+.category-menu button {
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  text-align: left;
+  font-weight: 500;
+}
+
+.category-menu button.active {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.category-menu .category-back {
+  color: var(--soft-ink);
+  background: #faf9f6;
+}
+
+.category-current {
+  padding: 10px 2px 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.category-hint {
+  padding: 14px 12px;
+  color: var(--soft-ink);
+  background: #faf9f6;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+
 .hero-editor p {
   margin: 0;
   color: var(--soft-ink);
@@ -664,7 +796,7 @@ main {
   background: var(--ink);
   border: 1px solid var(--ink);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .upload-panel-button input {
@@ -695,7 +827,7 @@ label {
   gap: 7px;
   color: var(--soft-ink);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 500;
 }
 
 input,
@@ -776,6 +908,10 @@ textarea {
   text-align: center;
 }
 
+.empty p {
+  margin: 0;
+}
+
 .detail-note {
   color: var(--soft-ink);
   line-height: 1.65;
@@ -841,7 +977,9 @@ textarea {
   }
 
   .hero {
-    min-height: 520px;
+    aspect-ratio: 4 / 5;
+    min-height: 0;
+    margin: 22px 28px;
     padding: 48px 40px;
     grid-template-columns: minmax(0, 1fr);
     align-items: end;
@@ -896,7 +1034,7 @@ textarea {
   }
 
   .hero {
-    min-height: 330px;
+    min-height: 0;
   }
 
   .section-title {
@@ -907,6 +1045,7 @@ textarea {
   .upload-grid,
   .tool-row,
   .detail-actions,
+  .category-menu,
   .meta-list,
   .insight-grid {
     grid-template-columns: 1fr;

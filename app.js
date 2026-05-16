@@ -24,6 +24,7 @@ const defaultState = {
 
 let state = loadState();
 let isAddingItem = false;
+let menuDepartment = "";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -128,12 +129,71 @@ function renderAll() {
   renderHeroStatus();
   renderDepartmentTabs();
   renderSubcategories();
+  renderCategoryMenu();
   renderProducts();
   renderBag();
   renderDiary();
   renderInsights();
   updateNav();
   saveState();
+}
+
+function renderCategoryMenu() {
+  const primary = $("#categoryPrimary");
+  const secondary = $("#categorySecondary");
+  if (!primary || !secondary) return;
+  const departments = ["全部", ...Object.keys(taxonomy)];
+  primary.hidden = Boolean(menuDepartment);
+  secondary.hidden = !menuDepartment;
+  primary.innerHTML = "";
+  departments.forEach((department) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = department;
+    button.className = department === menuDepartment ? "active" : "";
+    button.addEventListener("click", () => {
+      if (department === "全部") {
+        showCategory("全部", "全部");
+        $("#categoryDialog").close();
+        return;
+      }
+      menuDepartment = department;
+      renderCategoryMenu();
+    });
+    primary.append(button);
+  });
+
+  secondary.innerHTML = "";
+  if (!menuDepartment) {
+    return;
+  }
+  const backButton = document.createElement("button");
+  backButton.type = "button";
+  backButton.className = "category-back";
+  backButton.textContent = "返回一级分类";
+  backButton.addEventListener("click", () => {
+    menuDepartment = "";
+    renderCategoryMenu();
+  });
+  secondary.append(backButton);
+
+  const heading = document.createElement("div");
+  heading.className = "category-current";
+  heading.textContent = menuDepartment;
+  secondary.append(heading);
+
+  ["全部", ...(taxonomy[menuDepartment] || [])].forEach((subcategory) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = subcategory;
+    button.className =
+      state.filter.department === menuDepartment && state.filter.subcategory === subcategory ? "active" : "";
+    button.addEventListener("click", () => {
+      showCategory(menuDepartment, subcategory);
+      $("#categoryDialog").close();
+    });
+    secondary.append(button);
+  });
 }
 
 function renderHero() {
@@ -163,10 +223,7 @@ function renderDepartmentTabs() {
 function renderSubcategories() {
   const bar = $("#subcategoryBar");
   const activeDepartment = state.filter.department;
-  const subcats =
-    activeDepartment === "全部"
-      ? [...new Set(Object.values(taxonomy).flat())]
-      : taxonomy[activeDepartment] || [];
+  const subcats = activeDepartment === "全部" ? [] : taxonomy[activeDepartment] || [];
   bar.innerHTML = "";
   ["全部", ...subcats].forEach((subcategory) => {
     const button = document.createElement("button");
@@ -188,9 +245,15 @@ function renderProducts() {
   grid.innerHTML = "";
 
   if (!products.length) {
-    grid.innerHTML = '<div class="empty">这里还没有单品。先添加一件已有衣物。</div>';
+    const empty = document.createElement("div");
+    empty.className = "empty empty-products";
+    empty.innerHTML = "<p>这里还没有单品。先添加一件已有衣物。</p>";
+    empty.append(createAddItemButton("empty-add-button"));
+    grid.append(empty);
     return;
   }
+
+  grid.append(createAddProductCard());
 
   products.forEach((item) => {
     const card = template.content.firstElementChild.cloneNode(true);
@@ -213,6 +276,27 @@ function renderProducts() {
     saveButton.addEventListener("click", () => toggleBag(item.id));
     grid.append(card);
   });
+}
+
+function createAddItemButton(className) {
+  const button = document.createElement("button");
+  button.className = className;
+  button.type = "button";
+  button.textContent = "+";
+  button.setAttribute("aria-label", "添加单品");
+  button.addEventListener("click", () => setView("add"));
+  return button;
+}
+
+function createAddProductCard() {
+  const card = document.createElement("article");
+  card.className = "product-card add-product-card";
+  const button = createAddItemButton("add-card-button");
+  const copy = document.createElement("div");
+  copy.className = "product-copy";
+  copy.innerHTML = "<p>反向上新</p><h3>添加单品</h3><span>把已有衣物加入档案</span>";
+  card.append(button, copy);
+  return card;
 }
 
 function openDetail(itemId) {
@@ -458,6 +542,7 @@ function setView(view) {
 function showCategory(department, subcategory) {
   state.filter.department = department || "全部";
   state.filter.subcategory = subcategory || "全部";
+  if (state.filter.department !== "全部") menuDepartment = state.filter.department;
   setView("shop");
   renderAll();
   setView("shop");
@@ -697,8 +782,12 @@ function bindEvents() {
   });
 
   $("#openBagButton").addEventListener("click", () => setView("bag"));
-  $("#menuButton").addEventListener("click", () => setView("shop"));
-  $("#seedButton").addEventListener("click", seedItems);
+  $("#menuButton").addEventListener("click", () => {
+    menuDepartment = "";
+    renderCategoryMenu();
+    $("#categoryDialog").showModal();
+  });
+  $("#seedButton")?.addEventListener("click", seedItems);
   $("#editHeroButton").addEventListener("click", () => $("#heroDialog").showModal());
   $("#heroImageInput").addEventListener("change", updateHeroImage);
   $("#clearHeroImage").addEventListener("click", clearHeroImage);
@@ -721,6 +810,7 @@ function bindEvents() {
   $("[data-close-detail]").addEventListener("click", () => $("#detailDialog").close());
   $("[data-close-edit]").addEventListener("click", () => $("#editDialog").close());
   $("[data-close-hero]").addEventListener("click", () => $("#heroDialog").close());
+  $("[data-close-category]").addEventListener("click", () => $("#categoryDialog").close());
   $("[data-close-bag]").addEventListener("click", () => {
     $("#bagDialog").close();
     updateNav();

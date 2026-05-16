@@ -1,10 +1,10 @@
-const CACHE_NAME = "reverse-store-shell-v3";
+const CACHE_NAME = "reverse-store-shell-v7";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=20260516-add-click",
-  "./app.js?v=20260516-add-click",
-  "./manifest.json?v=20260516-add-click",
+  "./styles.css?v=20260516-homeui2",
+  "./app.js?v=20260516-homeui2",
+  "./manifest.json?v=20260516-homeui2",
   "./icon.svg",
 ];
 

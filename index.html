@@ -7,21 +7,25 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="反向商店" />
     <title>反向商店</title>
-    <link rel="manifest" href="manifest.json?v=20260516-add-click" />
-    <link rel="stylesheet" href="styles.css?v=20260516-add-click" />
+    <link rel="manifest" href="manifest.json?v=20260516-homeui2" />
+    <link rel="stylesheet" href="styles.css?v=20260516-homeui2" />
   </head>
   <body>
     <div class="app">
       <header class="store-header">
         <button class="plain-icon" id="menuButton" type="button" aria-label="分类">
-          <span></span><span></span>
+          <span></span><span></span><span></span>
         </button>
         <div class="brand">
           <strong>反向商店</strong>
           <span>Buy Less. Wear More.</span>
         </div>
         <button class="bag-button" id="openBagButton" type="button" aria-label="今日衣单">
-          衣单
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M6.2 6.5h15l-1.7 7.2a2 2 0 0 1-2 1.6H8.4a2 2 0 0 1-2-1.7L5.1 3.8H2.5" />
+            <circle cx="9" cy="20" r="1.5" />
+            <circle cx="17.5" cy="20" r="1.5" />
+          </svg>
           <span id="bagCount">0</span>
         </button>
       </header>
@@ -39,12 +43,8 @@
         <section class="view active" id="shopView" data-view="shop">
           <div class="section-title">
             <div>
-              <p>你已经拥有的，也值得重新被看见。</p>
               <h2>反向上新</h2>
-            </div>
-            <div class="section-actions">
-              <button class="text-button" id="seedButton" type="button">示例衣橱</button>
-              <button class="text-button" data-view-link="add" type="button">添加单品</button>
+              <p>你已经拥有的，也值得重新被看见。</p>
             </div>
           </div>
 
@@ -209,7 +209,13 @@
 
       <nav class="bottom-nav" aria-label="底部导航">
         <button class="active" type="button" data-view-link="shop">商店</button>
-        <button type="button" data-view-link="bag">衣单</button>
+        <button class="nav-icon-button" type="button" data-view-link="bag" aria-label="今日衣单">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M6.2 6.5h15l-1.7 7.2a2 2 0 0 1-2 1.6H8.4a2 2 0 0 1-2-1.7L5.1 3.8H2.5" />
+            <circle cx="9" cy="20" r="1.5" />
+            <circle cx="17.5" cy="20" r="1.5" />
+          </svg>
+        </button>
         <button type="button" data-view-link="diary">日记</button>
         <button type="button" data-view-link="insights">报告</button>
         <button type="button" data-view-link="add">添加</button>
@@ -274,6 +280,19 @@
           <input id="heroImageInput" type="file" accept="image/*" />
         </label>
         <button class="text-button" id="clearHeroImage" type="button">清除背景</button>
+      </div>
+    </dialog>
+
+    <dialog class="drawer category-drawer" id="categoryDialog">
+      <button class="close-button" type="button" data-close-category>×</button>
+      <div class="drawer-heading">
+        <p>分类</p>
+        <h2>浏览衣橱</h2>
+        <span>从穿搭层级开始，找到你要的那一件。</span>
+      </div>
+      <div class="category-menu">
+        <div class="category-primary" id="categoryPrimary"></div>
+        <div class="category-secondary" id="categorySecondary"></div>
       </div>
     </dialog>
 
@@ -384,6 +403,6 @@
       </article>
     </template>
 
-    <script src="app.js?v=20260516-add-click"></script>
+    <script src="app.js?v=20260516-homeui2"></script>
   </body>
 </html>
