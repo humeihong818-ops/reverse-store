@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111111" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="反向商店" />
+    <title>反向商店</title>
+    <link rel="manifest" href="manifest.json?v=20260516-add-click" />
+    <link rel="stylesheet" href="styles.css?v=20260516-add-click" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="store-header">
+        <button class="plain-icon" id="menuButton" type="button" aria-label="分类">
+          <span></span><span></span>
+        </button>
+        <div class="brand">
+          <strong>反向商店</strong>
+          <span>Buy Less. Wear More.</span>
+        </div>
+        <button class="bag-button" id="openBagButton" type="button" aria-label="今日衣单">
+          衣单
+          <span id="bagCount">0</span>
+        </button>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="hero-copy">
+            <p>Reverse Store</p>
+            <h1>像逛商店一样，<br />重新发现自己的衣橱。</h1>
+          </div>
+          <div class="hero-status" id="heroStatus">0 件单品 · 0 次复穿 · 0 件闲置</div>
+          <button class="edit-hero-button" id="editHeroButton" type="button">编辑背景</button>
+        </section>
+
+        <section class="view active" id="shopView" data-view="shop">
+          <div class="section-title">
+            <div>
+              <p>你已经拥有的，也值得重新被看见。</p>
+              <h2>反向上新</h2>
+            </div>
+            <div class="section-actions">
+              <button class="text-button" id="seedButton" type="button">示例衣橱</button>
+              <button class="text-button" data-view-link="add" type="button">添加单品</button>
+            </div>
+          </div>
+
+          <nav class="category-tabs" aria-label="一级分类">
+            <button class="tab active" type="button" data-department="全部">全部</button>
+            <button class="tab" type="button" data-department="打底">打底</button>
+            <button class="tab" type="button" data-department="中间层">中间层</button>
+            <button class="tab" type="button" data-department="外套">外套</button>
+            <button class="tab" type="button" data-department="下装">下装</button>
+            <button class="tab" type="button" data-department="鞋履">鞋履</button>
+            <button class="tab" type="button" data-department="包袋">包袋</button>
+            <button class="tab" type="button" data-department="配饰">配饰</button>
+            <button class="tab" type="button" data-department="运动">运动</button>
+          </nav>
+
+          <div class="subcat-scroller" id="subcategoryBar"></div>
+          <div class="product-grid" id="productGrid"></div>
+        </section>
+
+        <section class="view" id="diaryView" data-view="diary">
+          <div class="section-title">
+            <div>
+              <p>每天的选择，慢慢长成你的风格。</p>
+              <h2>穿搭日记</h2>
+            </div>
+          </div>
+          <form class="journal-form" id="journalForm">
+            <label>
+              今日照片
+              <input name="photo" type="file" accept="image/*" />
+            </label>
+            <div class="form-row">
+              <label>
+                日期
+                <input id="journalDate" name="date" type="date" required />
+              </label>
+              <label>
+                场景
+                <select name="scene">
+                  <option>通勤</option>
+                  <option>居家</option>
+                  <option>约会</option>
+                  <option>运动</option>
+                  <option>旅行</option>
+                  <option>正式</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              标题
+              <input name="title" placeholder="例：今天用旧 T 恤穿出新鲜感" required />
+            </label>
+            <label>
+              穿搭想法
+              <textarea name="body" placeholder="记录搭配理念、体感、想保留或调整的地方"></textarea>
+            </label>
+            <button class="dark-button" type="submit">发布穿搭日记</button>
+          </form>
+          <div class="diary-list" id="diaryList"></div>
+        </section>
+
+        <section class="view" id="insightsView" data-view="insights">
+          <div class="section-title">
+            <div>
+              <p>看见每一次复穿背后的价值。</p>
+              <h2>反向报告</h2>
+            </div>
+          </div>
+          <div class="insight-grid" id="insightGrid"></div>
+          <div class="rank-panel">
+            <h3>复穿排行</h3>
+            <div id="wearRanking"></div>
+          </div>
+        </section>
+
+        <section class="view" id="addView" data-view="add">
+          <div class="section-title">
+            <div>
+              <p>每件衣服，都有自己的使用价值。</p>
+              <h2>添加已有衣物</h2>
+            </div>
+          </div>
+
+          <form class="add-form" id="itemForm">
+            <label>
+              单品名称
+              <input name="name" placeholder="例：白色心形刺绣 T 恤" required />
+            </label>
+            <div class="upload-grid">
+              <label>
+                产品图
+                <input name="productImage" type="file" accept="image/*" />
+              </label>
+              <label>
+                上身图
+                <input name="modelImage" type="file" accept="image/*" />
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                一级分类
+                <select name="department" id="departmentInput"></select>
+              </label>
+              <label>
+                二级分类
+                <select name="subcategory" id="subcategoryInput"></select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                季节
+                <select name="season">
+                  <option>春</option>
+                  <option>夏</option>
+                  <option>秋</option>
+                  <option>冬</option>
+                  <option>四季</option>
+                </select>
+              </label>
+              <label>
+                颜色
+                <input name="color" type="color" value="#f6f1ea" />
+              </label>
+            </div>
+            <div class="form-row">
+              <label>
+                材质
+                <select name="material">
+                  <option>棉</option>
+                  <option>羊毛</option>
+                  <option>亚麻</option>
+                  <option>真丝</option>
+                  <option>牛仔</option>
+                  <option>皮革</option>
+                  <option>混纺</option>
+                </select>
+              </label>
+              <label>
+                购入价
+                <input name="price" type="number" min="0" placeholder="0" />
+              </label>
+            </div>
+            <label>
+              适合场景
+              <select name="scene">
+                <option>通勤</option>
+                <option>居家</option>
+                <option>约会</option>
+                <option>运动</option>
+                <option>旅行</option>
+                <option>正式</option>
+              </select>
+            </label>
+            <label>
+              单品备注
+              <textarea name="note" placeholder="版型、情绪、保养提醒"></textarea>
+            </label>
+            <button class="dark-button" id="addItemButton" type="button">加入反向商店</button>
+          </form>
+        </section>
+      </main>
+
+      <nav class="bottom-nav" aria-label="底部导航">
+        <button class="active" type="button" data-view-link="shop">商店</button>
+        <button type="button" data-view-link="bag">衣单</button>
+        <button type="button" data-view-link="diary">日记</button>
+        <button type="button" data-view-link="insights">报告</button>
+        <button type="button" data-view-link="add">添加</button>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <dialog class="drawer" id="detailDialog">
+      <button class="close-button" type="button" data-close-detail>×</button>
+      <div id="detailContent"></div>
+    </dialog>
+
+    <dialog class="drawer" id="bagDialog">
+      <button class="close-button" type="button" data-close-bag>×</button>
+      <div class="drawer-heading">
+        <p>今日订单</p>
+        <h2>今日衣单</h2>
+        <span>把要穿的，不是要买的，加入清单。</span>
+      </div>
+      <div id="bagItems" class="bag-items"></div>
+      <form class="checkout-form" id="lookForm">
+        <div class="form-row">
+          <label>
+            日期
+            <input id="lookDate" name="date" type="date" required />
+          </label>
+          <label>
+            场景
+            <select name="scene">
+              <option>通勤</option>
+              <option>居家</option>
+              <option>约会</option>
+              <option>运动</option>
+              <option>旅行</option>
+              <option>正式</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          今日体感
+          <input name="note" placeholder="例：轻便、显精神、鞋子不够舒服" />
+        </label>
+        <label>
+          今日照片
+          <input name="photo" type="file" accept="image/*" />
+        </label>
+        <button class="dark-button" type="submit">完成今日 Look</button>
+      </form>
+    </dialog>
+
+    <dialog class="drawer small-drawer" id="heroDialog">
+      <button class="close-button" type="button" data-close-hero>×</button>
+      <div class="drawer-heading">
+        <p>首页背景</p>
+        <h2>编辑背景图</h2>
+        <span>用一张照片，定义你的衣橱气质。</span>
+      </div>
+      <div class="hero-editor">
+        <p>建议使用干净、有留白的衣橱、衣架、布料或穿搭照片。左上角会显示标题，请避免主体压在左上角。</p>
+        <label class="upload-panel-button">
+          上传 / 更换背景图
+          <input id="heroImageInput" type="file" accept="image/*" />
+        </label>
+        <button class="text-button" id="clearHeroImage" type="button">清除背景</button>
+      </div>
+    </dialog>
+
+    <dialog class="drawer" id="editDialog">
+      <button class="close-button" type="button" data-close-edit>×</button>
+      <div class="drawer-heading">
+        <p>编辑档案</p>
+        <h2>单品信息</h2>
+        <span>把信息补完整，才看得清它的价值。</span>
+      </div>
+      <form class="add-form" id="editForm">
+        <input name="id" type="hidden" />
+        <label>
+          单品名称
+          <input name="name" required />
+        </label>
+        <div class="upload-grid">
+          <label>
+            更换产品图
+            <input name="productImage" type="file" accept="image/*" />
+          </label>
+          <label>
+            更换上身图
+            <input name="modelImage" type="file" accept="image/*" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            一级分类
+            <select name="department" id="editDepartmentInput"></select>
+          </label>
+          <label>
+            二级分类
+            <select name="subcategory" id="editSubcategoryInput"></select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            季节
+            <select name="season">
+              <option>春</option>
+              <option>夏</option>
+              <option>秋</option>
+              <option>冬</option>
+              <option>四季</option>
+            </select>
+          </label>
+          <label>
+            颜色
+            <input name="color" type="color" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            材质
+            <select name="material">
+              <option>棉</option>
+              <option>羊毛</option>
+              <option>亚麻</option>
+              <option>真丝</option>
+              <option>牛仔</option>
+              <option>皮革</option>
+              <option>混纺</option>
+            </select>
+          </label>
+          <label>
+            购入价
+            <input name="price" type="number" min="0" />
+          </label>
+        </div>
+        <label>
+          适合场景
+          <select name="scene">
+            <option>通勤</option>
+            <option>居家</option>
+            <option>约会</option>
+            <option>运动</option>
+            <option>旅行</option>
+            <option>正式</option>
+          </select>
+        </label>
+        <label>
+          单品备注
+          <textarea name="note"></textarea>
+        </label>
+        <div class="tool-row">
+          <button class="text-button" id="editClearProductImage" type="button">清除产品图</button>
+          <button class="text-button" id="editClearModelImage" type="button">清除上身图</button>
+        </div>
+        <div class="form-actions">
+          <button class="dark-button" type="submit">保存档案</button>
+          <button class="danger-button" id="editDeleteItem" type="button">删除单品</button>
+        </div>
+      </form>
+    </dialog>
+
+    <template id="productTemplate">
+      <article class="product-card">
+        <button class="product-image" type="button">
+          <div class="garment"></div>
+        </button>
+        <button class="save-button" type="button">＋</button>
+        <div class="product-copy">
+          <p></p>
+          <h3></h3>
+          <span></span>
+        </div>
+      </article>
+    </template>
+
+    <script src="app.js?v=20260516-add-click"></script>
+  </body>
+</html>

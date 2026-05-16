@@ -1,0 +1,741 @@
+const STORAGE_KEY = "reverse-store-mvp-v1";
+
+const taxonomy = {
+  打底: ["T恤", "背心", "吊带", "打底衫", "保暖内衣", "运动内衣"],
+  中间层: ["衬衫", "针织", "卫衣", "抓绒", "马甲", "轻薄羽绒"],
+  外套: ["防晒衣", "冲锋衣", "夹克", "西装", "风衣", "大衣", "羽绒服"],
+  下装: ["长裤", "短裤", "半身裙", "运动裤", "打底裤"],
+  鞋履: ["运动鞋", "休闲鞋", "正式鞋", "靴子", "凉鞋", "居家鞋"],
+  包袋: ["通勤包", "运动包", "旅行包", "托特包"],
+  配饰: ["帽子", "眼镜", "腰带", "围巾", "饰品", "袜子"],
+  运动: ["滑雪", "游泳", "跑步", "瑜伽", "健身", "徒步", "骑行", "球类"],
+};
+
+const defaultState = {
+  items: [],
+  bag: [],
+  looks: [],
+  heroImage: "",
+  filter: {
+    department: "全部",
+    subcategory: "全部",
+  },
+};
+
+let state = loadState();
+let isAddingItem = false;
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return saved ? normalizeState({ ...structuredClone(defaultState), ...saved }) : structuredClone(defaultState);
+  } catch {
+    return structuredClone(defaultState);
+  }
+}
+
+function normalizeState(nextState) {
+  nextState.items = (nextState.items || []).map(normalizeItem);
+  nextState.filter = normalizeFilter(nextState.filter || defaultState.filter);
+  return nextState;
+}
+
+function normalizeFilter(filter) {
+  if (filter.department === "服装") return { department: "全部", subcategory: "全部" };
+  if (!filter.department || (filter.department !== "全部" && !taxonomy[filter.department])) {
+    return { department: "全部", subcategory: "全部" };
+  }
+  const subcategories = taxonomy[filter.department] || [];
+  return {
+    department: filter.department,
+    subcategory:
+      filter.subcategory === "全部" || subcategories.includes(filter.subcategory) ? filter.subcategory : "全部",
+  };
+}
+
+function normalizeItem(item) {
+  if (taxonomy[item.department]?.includes(item.subcategory)) return item;
+  const mapped = departmentForSubcategory(item.subcategory, item.department);
+  return { ...item, department: mapped.department, subcategory: mapped.subcategory };
+}
+
+function departmentForSubcategory(subcategory, fallbackDepartment = "打底") {
+  for (const [department, subcategories] of Object.entries(taxonomy)) {
+    if (subcategories.includes(subcategory)) return { department, subcategory };
+  }
+  if (subcategory === "上衣") return { department: "打底", subcategory: "T恤" };
+  if (subcategory === "连衣裙") return { department: "打底", subcategory: "吊带" };
+  if (subcategory === "牛仔裤") return { department: "下装", subcategory: "长裤" };
+  if (["泳衣", "泳裤"].includes(subcategory)) return { department: "运动", subcategory: "游泳" };
+  if (["滑雪服", "滑雪裤", "滑雪鞋"].includes(subcategory)) return { department: "运动", subcategory: "滑雪" };
+  if (["正装鞋", "高跟鞋"].includes(subcategory)) return { department: "鞋履", subcategory: "正式鞋" };
+  if (["包袋", "日常包", "单肩包", "手提包", "钱包"].includes(subcategory)) {
+    return { department: "包袋", subcategory: "通勤包" };
+  }
+  if (subcategory === "双肩包") return { department: "包袋", subcategory: "旅行包" };
+  if (["墨镜"].includes(subcategory)) return { department: "配饰", subcategory: "眼镜" };
+  if (["丝巾"].includes(subcategory)) return { department: "配饰", subcategory: "围巾" };
+  if (["珠宝首饰", "首饰", "耳饰", "手表", "发饰", "穿戴甲"].includes(subcategory)) {
+    return { department: "配饰", subcategory: "饰品" };
+  }
+  if (fallbackDepartment === "鞋履") return { department: "鞋履", subcategory: "休闲鞋" };
+  if (fallbackDepartment === "配饰") return { department: "配饰", subcategory: "饰品" };
+  return { department: "打底", subcategory: "T恤" };
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function id() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => {
+    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return map[char];
+  });
+}
+
+function wearCount(itemId) {
+  return state.looks.filter((look) => look.itemIds.includes(itemId)).length;
+}
+
+function costPerWear(item) {
+  const count = wearCount(item.id);
+  if (!item.price || !count) return "待复穿";
+  return `¥${Math.round(item.price / count)}`;
+}
+
+function filteredItems() {
+  return state.items.filter((item) => {
+    const departmentOk = state.filter.department === "全部" || item.department === state.filter.department;
+    const subOk = state.filter.subcategory === "全部" || item.subcategory === state.filter.subcategory;
+    return departmentOk && subOk;
+  });
+}
+
+function renderAll() {
+  renderHero();
+  renderHeroStatus();
+  renderDepartmentTabs();
+  renderSubcategories();
+  renderProducts();
+  renderBag();
+  renderDiary();
+  renderInsights();
+  updateNav();
+  saveState();
+}
+
+function renderHero() {
+  const hero = $(".hero");
+  if (state.heroImage) {
+    hero.style.setProperty("--hero-image", `url("${state.heroImage}")`);
+    hero.classList.add("has-custom-bg");
+  } else {
+    hero.style.removeProperty("--hero-image");
+    hero.classList.remove("has-custom-bg");
+  }
+}
+
+function renderHeroStatus() {
+  const totalItems = state.items.length;
+  const totalWears = state.items.reduce((sum, item) => sum + wearCount(item.id), 0);
+  const idleItems = state.items.filter((item) => wearCount(item.id) === 0).length;
+  $("#heroStatus").textContent = `${totalItems} 件单品 · ${totalWears} 次复穿 · ${idleItems} 件闲置`;
+}
+
+function renderDepartmentTabs() {
+  $$(".tab").forEach((button) => {
+    button.classList.toggle("active", button.dataset.department === state.filter.department);
+  });
+}
+
+function renderSubcategories() {
+  const bar = $("#subcategoryBar");
+  const activeDepartment = state.filter.department;
+  const subcats =
+    activeDepartment === "全部"
+      ? [...new Set(Object.values(taxonomy).flat())]
+      : taxonomy[activeDepartment] || [];
+  bar.innerHTML = "";
+  ["全部", ...subcats].forEach((subcategory) => {
+    const button = document.createElement("button");
+    button.className = `chip ${state.filter.subcategory === subcategory ? "active" : ""}`;
+    button.type = "button";
+    button.textContent = subcategory;
+    button.addEventListener("click", () => {
+      state.filter.subcategory = subcategory;
+      renderAll();
+    });
+    bar.append(button);
+  });
+}
+
+function renderProducts() {
+  const grid = $("#productGrid");
+  const template = $("#productTemplate");
+  const products = filteredItems();
+  grid.innerHTML = "";
+
+  if (!products.length) {
+    grid.innerHTML = '<div class="empty">这里还没有单品。先添加一件已有衣物。</div>';
+    return;
+  }
+
+  products.forEach((item) => {
+    const card = template.content.firstElementChild.cloneNode(true);
+    const imageButton = card.querySelector(".product-image");
+    imageButton.style.setProperty("--item-color", item.color);
+    imageButton.addEventListener("click", () => openDetail(item.id));
+    if (item.productImage) {
+      imageButton.classList.add("has-photo");
+      imageButton.innerHTML = `<img src="${item.productImage}" alt="${escapeHtml(item.name)}" />`;
+    } else {
+      card.querySelector(".garment").className = `garment ${item.subcategory}`;
+    }
+    card.querySelector(".product-copy p").textContent = item.department;
+    card.querySelector(".product-copy h3").textContent = item.name;
+    card.querySelector(".product-copy span").textContent = `${item.subcategory} / ${item.season} / ${wearCount(item.id)} 次`;
+
+    const saveButton = card.querySelector(".save-button");
+    saveButton.classList.toggle("in-bag", state.bag.includes(item.id));
+    saveButton.textContent = state.bag.includes(item.id) ? "✓" : "＋";
+    saveButton.addEventListener("click", () => toggleBag(item.id));
+    grid.append(card);
+  });
+}
+
+function openDetail(itemId) {
+  const item = state.items.find((entry) => entry.id === itemId);
+  if (!item) return;
+  const dialog = $("#detailDialog");
+  const inBag = state.bag.includes(item.id);
+  const productVisual = item.productImage
+    ? `<img src="${item.productImage}" alt="${escapeHtml(item.name)}" />`
+    : `<div class="garment ${item.subcategory}" style="--item-color:${item.color}"></div>`;
+  const modelVisual = item.modelImage
+    ? `<img src="${item.modelImage}" alt="${escapeHtml(item.name)}上身图" />`
+    : "";
+  $("#detailContent").innerHTML = `
+    <div class="detail-layout">
+      <div class="detail-gallery">
+        <div class="detail-shot" style="--item-color:${item.color}">
+          ${productVisual}
+        </div>
+        <div class="detail-shot ${item.modelImage ? "" : "model-shot"}" style="--model-top:${item.color}">
+          ${modelVisual}
+        </div>
+      </div>
+      <div class="detail-copy">
+        <p>${escapeHtml(item.department)} / ${escapeHtml(item.subcategory)}</p>
+        <h2>${escapeHtml(item.name)}</h2>
+        <span class="detail-subtitle">每件衣服，都有自己的使用价值。</span>
+        <div class="meta-list">
+          <div class="meta"><span>季节</span><strong>${escapeHtml(item.season)}</strong></div>
+          <div class="meta"><span>材质</span><strong>${escapeHtml(item.material)}</strong></div>
+          <div class="meta"><span>颜色</span><strong><i class="color-chip" style="--chip:${item.color}"></i>${escapeHtml(colorName(item.color))}</strong></div>
+          <div class="meta"><span>场景</span><strong>${escapeHtml(item.scene || "未设置")}</strong></div>
+          <div class="meta"><span>购入价</span><strong>${item.price ? `¥${item.price}` : "未记录"}</strong></div>
+          <div class="meta"><span>穿着次数</span><strong>${wearCount(item.id)}</strong></div>
+          <div class="meta"><span>单次成本</span><strong>${costPerWear(item)}</strong></div>
+        </div>
+        <p class="detail-note">${escapeHtml(item.note || "这件单品还没有备注。")}</p>
+        <div class="detail-actions">
+          <button class="dark-button" id="detailBagButton" type="button">${inBag ? "移出今日衣单" : "加入今日衣单"}</button>
+          <button class="text-button" id="editItemButton" type="button">编辑档案</button>
+        </div>
+      </div>
+    </div>
+  `;
+  $("#detailBagButton").addEventListener("click", () => {
+    toggleBag(item.id);
+    dialog.close();
+  });
+  $("#editItemButton").addEventListener("click", () => openEditDialog(item.id));
+  dialog.showModal();
+}
+
+function openEditDialog(itemId) {
+  const item = state.items.find((entry) => entry.id === itemId);
+  if (!item) return;
+  const form = $("#editForm");
+  form.elements.id.value = item.id;
+  form.elements.name.value = item.name;
+  form.elements.season.value = item.season;
+  form.elements.color.value = item.color;
+  form.elements.material.value = item.material;
+  form.elements.price.value = item.price || "";
+  form.elements.scene.value = item.scene || "通勤";
+  form.elements.note.value = item.note || "";
+  populateDepartmentSelect($("#editDepartmentInput"), item.department);
+  updateSubcategorySelect($("#editSubcategoryInput"), item.department, item.subcategory);
+  $("#detailDialog").close();
+  $("#editDialog").showModal();
+}
+
+function clearItemImage(itemId, field) {
+  state.items = state.items.map((item) => (item.id === itemId ? { ...item, [field]: "" } : item));
+  saveState();
+  renderAll();
+}
+
+function deleteItem(itemId) {
+  if (!confirm("确定删除这件单品？相关穿搭记录会保留，但不再显示这件单品名称。")) return;
+  state.items = state.items.filter((item) => item.id !== itemId);
+  state.bag = state.bag.filter((idValue) => idValue !== itemId);
+  state.looks = state.looks.map((look) => ({
+    ...look,
+    itemIds: look.itemIds.filter((idValue) => idValue !== itemId),
+  }));
+  $("#detailDialog").close();
+  $("#editDialog").close();
+  renderAll();
+}
+
+async function saveEditedItem(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const itemId = form.get("id");
+  const existing = state.items.find((item) => item.id === itemId);
+  if (!existing) return;
+  const productImage = await imageFileToDataUrl(form.get("productImage"), 1100);
+  const modelImage = await imageFileToDataUrl(form.get("modelImage"), 1100);
+  state.items = state.items.map((item) =>
+    item.id === itemId
+      ? {
+          ...item,
+          name: form.get("name").trim(),
+          department: form.get("department"),
+          subcategory: form.get("subcategory"),
+          season: form.get("season"),
+          color: form.get("color"),
+          material: form.get("material"),
+          price: Number(form.get("price")) || 0,
+          scene: form.get("scene"),
+          note: form.get("note").trim(),
+          productImage: productImage || existing.productImage || "",
+          modelImage: modelImage || existing.modelImage || "",
+        }
+      : item,
+  );
+  event.currentTarget.reset();
+  $("#editDialog").close();
+  renderAll();
+  setView("shop");
+  openDetail(itemId);
+}
+
+function toggleBag(itemId) {
+  state.bag = state.bag.includes(itemId)
+    ? state.bag.filter((idValue) => idValue !== itemId)
+    : [...state.bag, itemId];
+  renderAll();
+}
+
+function renderBag() {
+  $("#bagCount").textContent = state.bag.length;
+  const container = $("#bagItems");
+  const items = state.bag.map((itemId) => state.items.find((item) => item.id === itemId)).filter(Boolean);
+  container.innerHTML = "";
+  if (!items.length) {
+    container.innerHTML = '<div class="empty">今日衣单是空的。去反向上新里加入今天穿的单品。</div>';
+    return;
+  }
+  items.forEach((item) => {
+    const line = document.createElement("div");
+    line.className = "bag-line";
+    line.innerHTML = `
+      <div class="mini-swatch" style="--item-color:${item.color}">${item.productImage ? `<img src="${item.productImage}" alt="">` : ""}</div>
+      <div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subcategory)} / ${escapeHtml(item.material)}</span></div>
+      <button type="button" aria-label="移出">×</button>
+    `;
+    line.querySelector("button").addEventListener("click", () => toggleBag(item.id));
+    container.append(line);
+  });
+}
+
+async function checkoutLook(event) {
+  event.preventDefault();
+  if (!state.bag.length) return;
+  const form = new FormData(event.currentTarget);
+  const photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  state.looks.unshift({
+    id: id(),
+    date: form.get("date"),
+    scene: form.get("scene"),
+    note: form.get("note").trim(),
+    title: "今日 Look",
+    body: "",
+    photo,
+    itemIds: [...state.bag],
+  });
+  state.bag = [];
+  event.currentTarget.reset();
+  $("#lookDate").value = today();
+  $("#bagDialog").close();
+  setView("diary");
+  renderAll();
+}
+
+function renderDiary() {
+  const list = $("#diaryList");
+  list.innerHTML = "";
+  if (!state.looks.length) {
+    list.innerHTML = '<div class="empty">还没有完成过今日 Look。</div>';
+    return;
+  }
+  state.looks.forEach((look) => {
+    const names = look.itemIds
+      .map((itemId) => state.items.find((item) => item.id === itemId)?.name)
+      .filter(Boolean);
+    const entry = document.createElement("article");
+    entry.className = "diary-entry";
+    entry.innerHTML = `
+      ${look.photo ? `<img class="diary-photo" src="${look.photo}" alt="${escapeHtml(look.title || "穿搭照片")}" />` : ""}
+      <header><strong>${escapeHtml(look.date)}</strong><span>${escapeHtml(look.scene)}</span></header>
+      <h3>${escapeHtml(look.title || "今日 Look")}</h3>
+      ${names.length ? `<div class="tag-row">${names.map((name) => `<span class="tag">${escapeHtml(name)}</span>`).join("")}</div>` : ""}
+      ${look.note ? `<p>${escapeHtml(look.note)}</p>` : ""}
+      ${look.body ? `<p>${escapeHtml(look.body)}</p>` : ""}
+    `;
+    list.append(entry);
+  });
+}
+
+function renderInsights() {
+  const totalWears = state.items.reduce((sum, item) => sum + wearCount(item.id), 0);
+  const idleCount = state.items.filter((item) => wearCount(item.id) === 0).length;
+  const top = [...state.items].sort((a, b) => wearCount(b.id) - wearCount(a.id))[0];
+  const score = state.items.length ? Math.round(((state.items.length - idleCount) / state.items.length) * 100) : 0;
+
+  $("#insightGrid").innerHTML = `
+    <div class="insight"><span>衣物资产</span><strong>${state.items.length}</strong></div>
+    <div class="insight"><span>累计复穿</span><strong>${totalWears}</strong></div>
+    <div class="insight"><span>闲置单品</span><strong>${idleCount}</strong></div>
+    <div class="insight"><span>长效指数</span><strong>${score}</strong></div>
+  `;
+
+  const ranking = $("#wearRanking");
+  ranking.innerHTML = "";
+  if (!state.items.length) {
+    ranking.innerHTML = '<div class="empty">添加单品后生成排行。</div>';
+    return;
+  }
+  [...state.items]
+    .sort((a, b) => wearCount(b.id) - wearCount(a.id))
+    .slice(0, 6)
+    .forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "rank-item";
+      row.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subcategory)} / ${costPerWear(item)}</span></div><strong>${wearCount(item.id)} 次</strong>`;
+      ranking.append(row);
+    });
+
+  if (top && wearCount(top.id) > 0) document.title = `反向商店 - 高频：${top.name}`;
+}
+
+function setView(view) {
+  if (view === "bag") {
+    $("#bagDialog").showModal();
+    updateNav("bag");
+    return;
+  }
+  $$(".view").forEach((panel) => panel.classList.toggle("active", panel.dataset.view === view));
+  updateNav(view);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function showCategory(department, subcategory) {
+  state.filter.department = department || "全部";
+  state.filter.subcategory = subcategory || "全部";
+  setView("shop");
+  renderAll();
+  setView("shop");
+  requestAnimationFrame(() => setView("shop"));
+}
+
+function updateNav(activeView) {
+  const visible = activeView || document.querySelector(".view.active")?.dataset.view || "shop";
+  $$("[data-view-link]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.viewLink === visible);
+  });
+}
+
+async function addItem(event) {
+  event?.preventDefault();
+  if (isAddingItem) return;
+  const formElement = $("#itemForm");
+  if (!formElement.reportValidity()) return;
+  isAddingItem = true;
+  try {
+    const form = new FormData(formElement);
+    const productImage = await imageFileToDataUrl(form.get("productImage"), 1100);
+    const modelImage = await imageFileToDataUrl(form.get("modelImage"), 1100);
+    const newItem = {
+      id: id(),
+      name: form.get("name").trim(),
+      department: form.get("department"),
+      subcategory: form.get("subcategory"),
+      season: form.get("season"),
+      color: form.get("color"),
+      material: form.get("material"),
+      price: Number(form.get("price")) || 0,
+      scene: form.get("scene"),
+      note: form.get("note").trim(),
+      productImage,
+      modelImage,
+      createdAt: new Date().toISOString(),
+    };
+    state.items.unshift(newItem);
+    formElement.reset();
+    populateFormTaxonomy();
+    showCategory(newItem.department, newItem.subcategory);
+    showToast("已加入反向商店");
+  } finally {
+    isAddingItem = false;
+  }
+}
+
+function colorName(hex) {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return "未识别";
+  const red = parseInt(value.slice(0, 2), 16);
+  const green = parseInt(value.slice(2, 4), 16);
+  const blue = parseInt(value.slice(4, 6), 16);
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2 / 255;
+  const delta = max - min;
+
+  if (lightness > 0.9) return "白色";
+  if (lightness < 0.12) return "黑色";
+  if (delta < 18) return lightness > 0.62 ? "灰白色" : lightness > 0.35 ? "灰色" : "深灰色";
+  if (red > 170 && green > 130 && blue < 110) return lightness > 0.68 ? "米色" : "棕色";
+  if (red > 170 && green < 110 && blue < 110) return "红色";
+  if (red > 190 && green > 100 && blue < 90) return "橙色";
+  if (red > 170 && green > 160 && blue < 100) return "黄色";
+  if (green >= red && green >= blue) return blue > 120 ? "青绿色" : "绿色";
+  if (blue >= red && blue >= green) return red > 130 ? "紫色" : "蓝色";
+  if (red >= green && blue >= green) return "粉紫色";
+  return "混合色";
+}
+
+async function publishJournal(event) {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  const photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  state.looks.unshift({
+    id: id(),
+    date: form.get("date"),
+    scene: form.get("scene"),
+    title: form.get("title").trim(),
+    body: form.get("body").trim(),
+    note: "",
+    photo,
+    itemIds: [],
+  });
+  event.currentTarget.reset();
+  $("#journalDate").value = today();
+  setView("diary");
+  renderAll();
+}
+
+async function updateHeroImage(event) {
+  const image = await imageFileToDataUrl(event.target.files[0], 1600);
+  if (!image) return;
+  state.heroImage = image;
+  event.target.value = "";
+  renderAll();
+  $("#heroDialog").close();
+  showToast("首页背景已更新");
+}
+
+function clearHeroImage() {
+  state.heroImage = "";
+  renderAll();
+  $("#heroDialog").close();
+  showToast("首页背景已清除");
+}
+
+function imageFileToDataUrl(file, maxSize) {
+  if (!file || !file.size) return Promise.resolve("");
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = reject;
+      image.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function populateFormTaxonomy() {
+  populateDepartmentSelect($("#departmentInput"));
+  updateSubcategoryInput();
+}
+
+function populateDepartmentSelect(select, selected = "打底") {
+  select.innerHTML = Object.keys(taxonomy)
+    .map((department) => `<option ${department === selected ? "selected" : ""}>${department}</option>`)
+    .join("");
+}
+
+function updateSubcategoryInput() {
+  const department = $("#departmentInput").value || "打底";
+  updateSubcategorySelect($("#subcategoryInput"), department);
+}
+
+function updateEditSubcategoryInput() {
+  const department = $("#editDepartmentInput").value || "打底";
+  updateSubcategorySelect($("#editSubcategoryInput"), department);
+}
+
+function updateSubcategorySelect(select, department, selected = "") {
+  select.innerHTML = taxonomy[department]
+    .map((subcategory) => `<option ${subcategory === selected ? "selected" : ""}>${subcategory}</option>`)
+    .join("");
+}
+
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+}
+
+function sampleImage(title, color, kind = "product") {
+  const ink = colorName(color) === "黑色" ? "#f4f1ea" : "#111111";
+  const model = kind === "model";
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200">
+      <rect width="900" height="1200" fill="#f2f1ee"/>
+      <rect x="70" y="70" width="760" height="1060" fill="#ffffff"/>
+      ${
+        model
+          ? `<circle cx="450" cy="210" r="70" fill="#d8a47f"/>
+             <path d="M350 330h200l75 360H275l75-360Z" fill="${color}"/>
+             <path d="M330 690h92v300h-92zM478 690h92v300h-92z" fill="#242424"/>
+             <path d="M300 1010h140v38H300zM460 1010h140v38H460z" fill="#111111"/>`
+          : `<path d="M310 250h280l70 118-78 54v420H318V422l-78-54 70-118Z" fill="${color}"/>
+             <path d="M318 842h264" stroke="rgba(0,0,0,.18)" stroke-width="18"/>`
+      }
+      <text x="450" y="1040" text-anchor="middle" font-size="46" font-family="Arial, sans-serif" font-weight="700" fill="${ink}">${title}</text>
+      <text x="450" y="1095" text-anchor="middle" font-size="24" font-family="Arial, sans-serif" fill="#777">Reverse Store Sample</text>
+    </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function seedItems() {
+  if (state.items.length && !confirm("添加一组反向商店示例单品？")) return;
+  const samples = [
+    ["心形刺绣白 T 恤", "打底", "T恤", "夏", "#f4eff3", "棉", 390, "通勤", "干净但有一点锋利，适合用来平衡深色下装。"],
+    ["灰色羊毛针织衫", "中间层", "针织", "秋", "#8b8a84", "羊毛", 620, "通勤", "可以单穿，也适合夹在外套里做温和过渡。"],
+    ["鼠尾草冲锋衣", "外套", "冲锋衣", "春", "#7b8a72", "混纺", 820, "旅行", "轻薄、防风，适合春秋和户外场景。"],
+    ["黑色直筒西裤", "下装", "长裤", "四季", "#202020", "羊毛", 680, "通勤", "核心单品，几乎可以接住所有上装。"],
+    ["原色牛仔长裤", "下装", "长裤", "四季", "#36566f", "牛仔", 560, "居家", "松弛的基础单品，适合复穿。"],
+    ["黑色乐福鞋", "鞋履", "休闲鞋", "四季", "#151515", "皮革", 990, "通勤", "把休闲搭配拉回整洁。"],
+    ["帆布运动包", "包袋", "运动包", "四季", "#ded3bd", "棉", 180, "健身", "容量大，适合运动、旅行和轻松场景。"],
+    ["银色细耳环", "配饰", "饰品", "四季", "#c7c7c7", "混纺", 260, "正式", "小面积提亮，不抢衣服。"],
+    ["黑色连体泳衣", "运动", "游泳", "夏", "#111111", "混纺", 320, "运动", "夏季游泳和度假场景的基础单品。"],
+    ["驼色羊毛大衣", "外套", "大衣", "冬", "#ad8057", "羊毛", 1680, "正式", "冬季主视觉单品，建议搭配低饱和内搭。"],
+  ];
+  state.items.push(
+    ...samples.map(([name, department, subcategory, season, color, material, price, scene, note]) => ({
+      id: id(),
+      name,
+      department,
+      subcategory,
+      season,
+      color,
+      material,
+      price,
+      scene,
+      note,
+      productImage: sampleImage(subcategory, color, "product"),
+      modelImage: sampleImage(subcategory, color, "model"),
+      createdAt: new Date().toISOString(),
+    })),
+  );
+  renderAll();
+}
+
+function bindEvents() {
+  $$(".tab").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.filter.department = button.dataset.department;
+      state.filter.subcategory = "全部";
+      $$(".tab").forEach((tab) => tab.classList.remove("active"));
+      button.classList.add("active");
+      renderAll();
+    });
+  });
+
+  $$("[data-view-link]").forEach((button) => {
+    button.addEventListener("click", () => setView(button.dataset.viewLink));
+  });
+
+  $("#openBagButton").addEventListener("click", () => setView("bag"));
+  $("#menuButton").addEventListener("click", () => setView("shop"));
+  $("#seedButton").addEventListener("click", seedItems);
+  $("#editHeroButton").addEventListener("click", () => $("#heroDialog").showModal());
+  $("#heroImageInput").addEventListener("change", updateHeroImage);
+  $("#clearHeroImage").addEventListener("click", clearHeroImage);
+  $("#itemForm").addEventListener("submit", addItem);
+  $("#addItemButton").addEventListener("click", addItem);
+  $("#editForm").addEventListener("submit", saveEditedItem);
+  $("#journalForm").addEventListener("submit", publishJournal);
+  $("#lookForm").addEventListener("submit", checkoutLook);
+  $("#departmentInput").addEventListener("change", updateSubcategoryInput);
+  $("#editDepartmentInput").addEventListener("change", updateEditSubcategoryInput);
+  $("#editClearProductImage").addEventListener("click", () => {
+    const itemId = $("#editForm").elements.id.value;
+    clearItemImage(itemId, "productImage");
+  });
+  $("#editClearModelImage").addEventListener("click", () => {
+    const itemId = $("#editForm").elements.id.value;
+    clearItemImage(itemId, "modelImage");
+  });
+  $("#editDeleteItem").addEventListener("click", () => deleteItem($("#editForm").elements.id.value));
+  $("[data-close-detail]").addEventListener("click", () => $("#detailDialog").close());
+  $("[data-close-edit]").addEventListener("click", () => $("#editDialog").close());
+  $("[data-close-hero]").addEventListener("click", () => $("#heroDialog").close());
+  $("[data-close-bag]").addEventListener("click", () => {
+    $("#bagDialog").close();
+    updateNav();
+  });
+}
+
+function init() {
+  populateFormTaxonomy();
+  $("#lookDate").value = today();
+  $("#journalDate").value = today();
+  bindEvents();
+  renderAll();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+}
+
+init();

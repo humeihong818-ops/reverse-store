@@ -1,0 +1,16 @@
+{
+  "name": "反向商店",
+  "short_name": "反向商店",
+  "description": "像逛商店一样重新发现自己的衣橱。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
