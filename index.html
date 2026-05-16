@@ -7,11 +7,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="反向商店" />
     <title>反向商店</title>
-    <link rel="manifest" href="manifest.json?v=20260516-homeui2" />
-    <link rel="stylesheet" href="styles.css?v=20260516-homeui2" />
+    <link rel="manifest" href="manifest.json?v=20260517-report3" />
+    <link rel="stylesheet" href="styles.css?v=20260517-report3" />
   </head>
   <body>
-    <div class="app">
+    <div class="app" data-active-view="shop">
       <header class="store-header">
         <button class="plain-icon" id="menuButton" type="button" aria-label="分类">
           <span></span><span></span><span></span>
@@ -67,8 +67,8 @@
         <section class="view" id="diaryView" data-view="diary">
           <div class="section-title">
             <div>
-              <p>每天的选择，慢慢长成你的风格。</p>
               <h2>穿搭日记</h2>
+              <p>每天的选择，慢慢长成你的风格。</p>
             </div>
           </div>
           <form class="journal-form" id="journalForm">
@@ -95,7 +95,7 @@
             </div>
             <label>
               标题
-              <input name="title" placeholder="例：今天用旧 T 恤穿出新鲜感" required />
+              <input name="title" placeholder="例：今天用旧 T 恤穿出新鲜感" />
             </label>
             <label>
               穿搭想法
@@ -109,15 +109,16 @@
         <section class="view" id="insightsView" data-view="insights">
           <div class="section-title">
             <div>
-              <p>看见每一次复穿背后的价值。</p>
               <h2>反向报告</h2>
+              <p>看见每一次复穿背后的价值。</p>
             </div>
           </div>
           <div class="insight-grid" id="insightGrid"></div>
           <div class="rank-panel">
-            <h3>复穿排行</h3>
+            <h3>复穿排行 Top 8</h3>
             <div id="wearRanking"></div>
           </div>
+          <div class="report-panels" id="reportPanels"></div>
         </section>
 
         <section class="view" id="addView" data-view="add">
@@ -209,16 +210,8 @@
 
       <nav class="bottom-nav" aria-label="底部导航">
         <button class="active" type="button" data-view-link="shop">商店</button>
-        <button class="nav-icon-button" type="button" data-view-link="bag" aria-label="今日衣单">
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M6.2 6.5h15l-1.7 7.2a2 2 0 0 1-2 1.6H8.4a2 2 0 0 1-2-1.7L5.1 3.8H2.5" />
-            <circle cx="9" cy="20" r="1.5" />
-            <circle cx="17.5" cy="20" r="1.5" />
-          </svg>
-        </button>
         <button type="button" data-view-link="diary">日记</button>
         <button type="button" data-view-link="insights">报告</button>
-        <button type="button" data-view-link="add">添加</button>
       </nav>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
@@ -262,7 +255,7 @@
           今日照片
           <input name="photo" type="file" accept="image/*" />
         </label>
-        <button class="dark-button" type="submit">完成今日 Look</button>
+        <button class="dark-button" type="submit">记录今日衣单</button>
       </form>
     </dialog>
 
@@ -294,6 +287,63 @@
         <div class="category-primary" id="categoryPrimary"></div>
         <div class="category-secondary" id="categorySecondary"></div>
       </div>
+    </dialog>
+
+    <dialog class="drawer small-drawer" id="lookActionDialog">
+      <button class="close-button" type="button" data-close-look-action>×</button>
+      <div class="drawer-heading">
+        <p>穿搭记录</p>
+        <h2>管理日记</h2>
+        <span>修改这次记录，或从日记中删除它。</span>
+      </div>
+      <div class="look-action-list">
+        <button class="text-button" id="openEditLook" type="button">编辑记录</button>
+        <button class="danger-button" id="deleteLook" type="button">删除记录</button>
+      </div>
+    </dialog>
+
+    <dialog class="drawer" id="lookEditDialog">
+      <button class="close-button" type="button" data-close-look-edit>×</button>
+      <div class="drawer-heading">
+        <p>编辑日记</p>
+        <h2>穿搭记录</h2>
+        <span>修正照片、日期、场景和穿搭想法。</span>
+      </div>
+      <form class="add-form" id="lookEditForm">
+        <input name="id" type="hidden" />
+        <label>
+          更换照片
+          <input name="photo" type="file" accept="image/*" />
+        </label>
+        <div class="form-row">
+          <label>
+            日期
+            <input name="date" type="date" required />
+          </label>
+          <label>
+            场景
+            <select name="scene">
+              <option>通勤</option>
+              <option>居家</option>
+              <option>约会</option>
+              <option>运动</option>
+              <option>旅行</option>
+              <option>正式</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          标题
+          <input name="title" placeholder="例：今天用旧 T 恤穿出新鲜感" />
+        </label>
+        <label>
+          穿搭想法
+          <textarea name="body" placeholder="记录搭配理念、体感、想保留或调整的地方"></textarea>
+        </label>
+        <div class="form-actions">
+          <button class="dark-button" type="submit">保存记录</button>
+        </div>
+      </form>
     </dialog>
 
     <dialog class="drawer" id="editDialog">
@@ -403,6 +453,6 @@
       </article>
     </template>
 
-    <script src="app.js?v=20260516-homeui2"></script>
+    <script src="app.js?v=20260517-report3"></script>
   </body>
 </html>

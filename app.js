@@ -25,6 +25,7 @@ const defaultState = {
 let state = loadState();
 let isAddingItem = false;
 let menuDepartment = "";
+let activeLookId = "";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -40,7 +41,7 @@ function loadState() {
 
 function normalizeState(nextState) {
   nextState.items = (nextState.items || []).map(normalizeItem);
-  nextState.filter = normalizeFilter(nextState.filter || defaultState.filter);
+  nextState.filter = structuredClone(defaultState.filter);
   return nextState;
 }
 
@@ -88,7 +89,8 @@ function departmentForSubcategory(subcategory, fallbackDepartment = "打底") {
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const { filter, ...persistentState } = state;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(persistentState));
 }
 
 function id() {
@@ -153,8 +155,7 @@ function renderCategoryMenu() {
     button.className = department === menuDepartment ? "active" : "";
     button.addEventListener("click", () => {
       if (department === "全部") {
-        showCategory("全部", "全部");
-        $("#categoryDialog").close();
+        selectCategoryFromMenu("全部", "全部");
         return;
       }
       menuDepartment = department;
@@ -182,15 +183,15 @@ function renderCategoryMenu() {
   heading.textContent = menuDepartment;
   secondary.append(heading);
 
-  ["全部", ...(taxonomy[menuDepartment] || [])].forEach((subcategory) => {
+  const currentDepartment = menuDepartment;
+  ["全部", ...(taxonomy[currentDepartment] || [])].forEach((subcategory) => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = subcategory;
     button.className =
-      state.filter.department === menuDepartment && state.filter.subcategory === subcategory ? "active" : "";
+      state.filter.department === currentDepartment && state.filter.subcategory === subcategory ? "active" : "";
     button.addEventListener("click", () => {
-      showCategory(menuDepartment, subcategory);
-      $("#categoryDialog").close();
+      selectCategoryFromMenu(currentDepartment, subcategory);
     });
     secondary.append(button);
   });
@@ -223,7 +224,7 @@ function renderDepartmentTabs() {
 function renderSubcategories() {
   const bar = $("#subcategoryBar");
   const activeDepartment = state.filter.department;
-  const subcats = activeDepartment === "全部" ? [] : taxonomy[activeDepartment] || [];
+  const subcats = activeDepartment === "全部" ? [...new Set(Object.values(taxonomy).flat())] : taxonomy[activeDepartment] || [];
   bar.innerHTML = "";
   ["全部", ...subcats].forEach((subcategory) => {
     const button = document.createElement("button");
@@ -450,13 +451,29 @@ function renderBag() {
 
 async function checkoutLook(event) {
   event.preventDefault();
-  if (!state.bag.length) return;
-  const form = new FormData(event.currentTarget);
-  const photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  if (!state.bag.length) {
+    showToast("先把今天要穿的单品加入衣单");
+    return;
+  }
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const date = form.get("date");
+  const scene = form.get("scene");
+  if (!date || !scene) {
+    showToast("请先补全日期和场景");
+    return;
+  }
+  let photo = "";
+  try {
+    photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  } catch (error) {
+    showToast("图片读取失败，请重新选择照片");
+    return;
+  }
   state.looks.unshift({
     id: id(),
-    date: form.get("date"),
-    scene: form.get("scene"),
+    date,
+    scene,
     note: form.get("note").trim(),
     title: "今日 Look",
     body: "",
@@ -464,11 +481,13 @@ async function checkoutLook(event) {
     itemIds: [...state.bag],
   });
   state.bag = [];
-  event.currentTarget.reset();
+  formElement.reset();
   $("#lookDate").value = today();
   $("#bagDialog").close();
   setView("diary");
   renderAll();
+  showToast("今日 Look 已入档 +1");
+  requestAnimationFrame(() => $(".diary-entry")?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
 function renderDiary() {
@@ -482,18 +501,115 @@ function renderDiary() {
     const names = look.itemIds
       .map((itemId) => state.items.find((item) => item.id === itemId)?.name)
       .filter(Boolean);
+    const thought = (look.body || look.note || "").trim();
+    const isLongThought = thought.length > 42;
     const entry = document.createElement("article");
     entry.className = "diary-entry";
     entry.innerHTML = `
-      ${look.photo ? `<img class="diary-photo" src="${look.photo}" alt="${escapeHtml(look.title || "穿搭照片")}" />` : ""}
-      <header><strong>${escapeHtml(look.date)}</strong><span>${escapeHtml(look.scene)}</span></header>
-      <h3>${escapeHtml(look.title || "今日 Look")}</h3>
+      <header>
+        <div>
+          <h3>${escapeHtml(look.title || defaultLookTitle(look.scene))}</h3>
+          <span>${escapeHtml(formatDate(look.date))} · ${escapeHtml(look.scene)}</span>
+        </div>
+        <button class="diary-more-button" type="button" aria-label="管理这条穿搭日记">···</button>
+      </header>
       ${names.length ? `<div class="tag-row">${names.map((name) => `<span class="tag">${escapeHtml(name)}</span>`).join("")}</div>` : ""}
-      ${look.note ? `<p>${escapeHtml(look.note)}</p>` : ""}
-      ${look.body ? `<p>${escapeHtml(look.body)}</p>` : ""}
+      ${
+        look.photo
+          ? `<div class="diary-photo-frame"><img class="diary-photo" src="${look.photo}" alt="${escapeHtml(look.title || "穿搭照片")}" /></div>`
+          : ""
+      }
+      ${
+        thought
+          ? `<div class="diary-note-wrap">
+              <p class="diary-note ${isLongThought ? "is-collapsed" : ""}">${escapeHtml(thought)}</p>
+              ${
+                isLongThought
+                  ? '<button class="diary-note-toggle" type="button" aria-label="展开穿搭想法" aria-expanded="false">⌄</button>'
+                  : ""
+              }
+            </div>`
+          : ""
+      }
     `;
+    const toggle = entry.querySelector(".diary-note-toggle");
+    toggle?.addEventListener("click", () => {
+      const note = entry.querySelector(".diary-note");
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      note.classList.toggle("is-collapsed", expanded);
+      toggle.textContent = expanded ? "⌄" : "⌃";
+      toggle.setAttribute("aria-expanded", String(!expanded));
+      toggle.setAttribute("aria-label", expanded ? "展开穿搭想法" : "收起穿搭想法");
+    });
+    entry.querySelector(".diary-more-button").addEventListener("click", () => openLookActions(look.id));
     list.append(entry);
   });
+}
+
+function openLookActions(lookId) {
+  activeLookId = lookId;
+  $("#lookActionDialog").showModal();
+}
+
+function openEditLook() {
+  const look = state.looks.find((entry) => entry.id === activeLookId);
+  if (!look) return;
+  const form = $("#lookEditForm");
+  form.elements.id.value = look.id;
+  form.elements.date.value = look.date || today();
+  form.elements.scene.value = look.scene || "通勤";
+  form.elements.title.value = look.title || defaultLookTitle(look.scene);
+  form.elements.body.value = (look.body || look.note || "").trim();
+  $("#lookActionDialog").close();
+  $("#lookEditDialog").showModal();
+}
+
+async function saveEditedLook(event) {
+  event.preventDefault();
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const lookId = form.get("id");
+  const existing = state.looks.find((look) => look.id === lookId);
+  if (!existing) return;
+  let photo = existing.photo || "";
+  try {
+    photo = (await imageFileToDataUrl(form.get("photo"), 1200)) || photo;
+  } catch (error) {
+    showToast("图片读取失败，请重新选择照片");
+    return;
+  }
+  const scene = form.get("scene");
+  state.looks = state.looks.map((look) =>
+    look.id === lookId
+      ? {
+          ...look,
+          date: form.get("date"),
+          scene,
+          title: form.get("title").trim() || defaultLookTitle(scene),
+          body: form.get("body").trim(),
+          note: "",
+          photo,
+        }
+      : look,
+  );
+  formElement.reset();
+  $("#lookEditDialog").close();
+  renderAll();
+  setView("diary");
+  showToast("穿搭日记已更新");
+}
+
+function deleteLook() {
+  const look = state.looks.find((entry) => entry.id === activeLookId);
+  if (!look) return;
+  if (!confirm("删除这条穿搭记录？相关单品的复穿次数也会减少。")) return;
+  state.looks = state.looks.filter((entry) => entry.id !== activeLookId);
+  activeLookId = "";
+  $("#lookActionDialog").close();
+  $("#lookEditDialog").close();
+  renderAll();
+  setView("diary");
+  showToast("穿搭日记已删除");
 }
 
 function renderInsights() {
@@ -503,50 +619,115 @@ function renderInsights() {
   const score = state.items.length ? Math.round(((state.items.length - idleCount) / state.items.length) * 100) : 0;
 
   $("#insightGrid").innerHTML = `
-    <div class="insight"><span>衣物资产</span><strong>${state.items.length}</strong></div>
-    <div class="insight"><span>累计复穿</span><strong>${totalWears}</strong></div>
-    <div class="insight"><span>闲置单品</span><strong>${idleCount}</strong></div>
-    <div class="insight"><span>长效指数</span><strong>${score}</strong></div>
+    <div class="insight"><span>衣物资产</span><strong>${state.items.length} 件</strong><p>你已加入反向商店的单品数。</p></div>
+    <div class="insight"><span>总复穿次数</span><strong>${totalWears} 次</strong><p>已有单品在穿搭记录中被使用的总次数。</p></div>
+    <div class="insight"><span>闲置单品</span><strong>${idleCount} 件</strong><p>还没有出现在穿搭记录里的单品。</p></div>
+    <div class="insight"><span>长效指数</span><strong>${score}%</strong><p>衣橱被真正使用的比例。</p></div>
   `;
 
   const ranking = $("#wearRanking");
   ranking.innerHTML = "";
   if (!state.items.length) {
     ranking.innerHTML = '<div class="empty">添加单品后生成排行。</div>';
+    $("#reportPanels").innerHTML = "";
     return;
   }
   [...state.items]
     .sort((a, b) => wearCount(b.id) - wearCount(a.id))
-    .slice(0, 6)
+    .slice(0, 8)
     .forEach((item) => {
       const row = document.createElement("div");
       row.className = "rank-item";
-      row.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subcategory)} / ${costPerWear(item)}</span></div><strong>${wearCount(item.id)} 次</strong>`;
+      row.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.subcategory)} / ${costPerWear(item)}</span></div><strong class="rank-count">${wearCount(item.id)} 次</strong>`;
       ranking.append(row);
     });
 
+  renderReportPanels();
   if (top && wearCount(top.id) > 0) document.title = `反向商店 - 高频：${top.name}`;
 }
 
-function setView(view) {
+function renderReportPanels() {
+  const panels = $("#reportPanels");
+  const idleItems = state.items.filter((item) => wearCount(item.id) === 0).slice(0, 4);
+  const colorSummary = summarizeBy("color", 3, colorName);
+  const sceneSummary = summarizeBy("scene", 3);
+  const lowWearDepartments = Object.entries(
+    state.items.reduce((acc, item) => {
+      acc[item.department] = acc[item.department] || { total: 0, wears: 0 };
+      acc[item.department].total += 1;
+      acc[item.department].wears += wearCount(item.id);
+      return acc;
+    }, {}),
+  )
+    .filter(([, value]) => value.total >= 2 && value.wears <= value.total)
+    .map(([department]) => department)
+    .slice(0, 2);
+
+  const advice = lowWearDepartments.length
+    ? { signal: "暂缓购买", text: `先暂停购买${lowWearDepartments.join("、")}，把已有单品重新搭配一次。` }
+    : { signal: "先搭再买", text: "购买前，先确认它能和至少 3 件已有单品搭配。" };
+  const styleSignal = colorSummary && sceneSummary ? `${colorSummary} · ${sceneSummary}` : "待生成";
+
+  panels.innerHTML = `
+    <section class="report-panel report-row">
+      <div><h3>闲置提醒</h3><p>${idleItems.length ? `先复穿：${idleItems.map((item) => escapeHtml(item.name)).join("、")}` : "当前衣橱都有被穿到。"}</p></div>
+      <strong>${idleItems.length} 件</strong>
+    </section>
+    <section class="report-panel report-row">
+      <div><h3>风格关键词</h3><p>${colorSummary && sceneSummary ? "你的高频颜色和使用场景正在浮现。" : "多记录几次穿搭后，会形成你的真实风格。"}</p></div>
+      <strong>${escapeHtml(styleSignal)}</strong>
+    </section>
+    <section class="report-panel report-row">
+      <div><h3>下次购买建议</h3><p>${escapeHtml(advice.text)}</p></div>
+      <strong>${escapeHtml(advice.signal)}</strong>
+    </section>
+  `;
+}
+
+function summarizeBy(key, limit, formatter = (value) => value) {
+  return Object.entries(
+    state.items.reduce((acc, item) => {
+      const value = item[key] || "未记录";
+      acc[value] = (acc[value] || 0) + 1;
+      return acc;
+    }, {}),
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([name]) => formatter(name))
+    .join(" / ");
+}
+
+function setView(view, options = {}) {
+  const { scroll = true } = options;
   if (view === "bag") {
     $("#bagDialog").showModal();
-    updateNav("bag");
     return;
   }
+  $(".app").dataset.activeView = view;
+  $(".hero").hidden = view !== "shop";
   $$(".view").forEach((panel) => panel.classList.toggle("active", panel.dataset.view === view));
   updateNav(view);
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function showCategory(department, subcategory) {
   state.filter.department = department || "全部";
   state.filter.subcategory = subcategory || "全部";
-  if (state.filter.department !== "全部") menuDepartment = state.filter.department;
-  setView("shop");
+  menuDepartment = state.filter.department !== "全部" ? state.filter.department : "";
+  setView("shop", { scroll: false });
   renderAll();
-  setView("shop");
-  requestAnimationFrame(() => setView("shop"));
+  setView("shop", { scroll: false });
+  requestAnimationFrame(() => {
+    setView("shop", { scroll: false });
+    $("#shopView")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+function selectCategoryFromMenu(department, subcategory) {
+  const dialog = $("#categoryDialog");
+  if (dialog?.open) dialog.close();
+  showCategory(department, subcategory);
 }
 
 function updateNav(activeView) {
@@ -617,22 +798,46 @@ function colorName(hex) {
 
 async function publishJournal(event) {
   event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  const photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  const formElement = event.currentTarget;
+  const form = new FormData(formElement);
+  const date = form.get("date");
+  const scene = form.get("scene");
+  if (!date || !scene) {
+    showToast("请先补全日期和场景");
+    return;
+  }
+  let photo = "";
+  try {
+    photo = await imageFileToDataUrl(form.get("photo"), 1200);
+  } catch (error) {
+    showToast("图片读取失败，请重新选择照片");
+    return;
+  }
   state.looks.unshift({
     id: id(),
-    date: form.get("date"),
-    scene: form.get("scene"),
-    title: form.get("title").trim(),
+    date,
+    scene,
+    title: form.get("title").trim() || defaultLookTitle(scene),
     body: form.get("body").trim(),
     note: "",
     photo,
     itemIds: [],
   });
-  event.currentTarget.reset();
+  formElement.reset();
   $("#journalDate").value = today();
   setView("diary");
   renderAll();
+  showToast("已发布到穿搭日记");
+  requestAnimationFrame(() => $(".diary-entry")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
+
+function defaultLookTitle(scene) {
+  return scene ? `${scene} Look` : "今日 Look";
+}
+
+function formatDate(value) {
+  if (!value) return "";
+  return value.replaceAll("-", "/");
 }
 
 async function updateHeroImage(event) {
@@ -796,6 +1001,9 @@ function bindEvents() {
   $("#editForm").addEventListener("submit", saveEditedItem);
   $("#journalForm").addEventListener("submit", publishJournal);
   $("#lookForm").addEventListener("submit", checkoutLook);
+  $("#lookEditForm").addEventListener("submit", saveEditedLook);
+  $("#openEditLook").addEventListener("click", openEditLook);
+  $("#deleteLook").addEventListener("click", deleteLook);
   $("#departmentInput").addEventListener("change", updateSubcategoryInput);
   $("#editDepartmentInput").addEventListener("change", updateEditSubcategoryInput);
   $("#editClearProductImage").addEventListener("click", () => {
@@ -811,6 +1019,8 @@ function bindEvents() {
   $("[data-close-edit]").addEventListener("click", () => $("#editDialog").close());
   $("[data-close-hero]").addEventListener("click", () => $("#heroDialog").close());
   $("[data-close-category]").addEventListener("click", () => $("#categoryDialog").close());
+  $("[data-close-look-action]").addEventListener("click", () => $("#lookActionDialog").close());
+  $("[data-close-look-edit]").addEventListener("click", () => $("#lookEditDialog").close());
   $("[data-close-bag]").addEventListener("click", () => {
     $("#bagDialog").close();
     updateNav();
