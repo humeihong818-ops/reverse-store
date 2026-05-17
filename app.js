@@ -11,6 +11,21 @@ const taxonomy = {
   运动: ["滑雪", "游泳", "跑步", "瑜伽", "健身", "徒步", "骑行", "球类"],
 };
 
+const colorOptions = [
+  ["白色", "#f6f1ea"],
+  ["黑色", "#111111"],
+  ["灰色", "#8a8a8a"],
+  ["蓝色", "#315f8f"],
+  ["绿色", "#263e0f"],
+  ["红色", "#b43a32"],
+  ["粉色", "#e6a6b6"],
+  ["黄色", "#d8b23d"],
+  ["棕色", "#8c5f3d"],
+  ["米色", "#d8c6a3"],
+  ["紫色", "#72539a"],
+  ["多色", "#6f6f6f"],
+];
+
 const defaultState = {
   items: [],
   bag: [],
@@ -273,7 +288,8 @@ function renderProducts() {
 
     const saveButton = card.querySelector(".save-button");
     saveButton.classList.toggle("in-bag", state.bag.includes(item.id));
-    saveButton.textContent = state.bag.includes(item.id) ? "✓" : "＋";
+    saveButton.textContent = "";
+    saveButton.setAttribute("aria-label", state.bag.includes(item.id) ? "移出今日衣单" : "加入今日衣单");
     saveButton.addEventListener("click", () => toggleBag(item.id));
     grid.append(card);
   });
@@ -357,7 +373,7 @@ function openEditDialog(itemId) {
   form.elements.id.value = item.id;
   form.elements.name.value = item.name;
   form.elements.season.value = item.season;
-  form.elements.color.value = item.color;
+  setColorField(form, item.color);
   form.elements.material.value = item.material;
   form.elements.price.value = item.price || "";
   form.elements.scene.value = item.scene || "通勤";
@@ -372,6 +388,40 @@ function clearItemImage(itemId, field) {
   state.items = state.items.map((item) => (item.id === itemId ? { ...item, [field]: "" } : item));
   saveState();
   renderAll();
+}
+
+function renderColorFields() {
+  $$("[data-color-options]").forEach((container) => {
+    const field = container.closest(".color-field");
+    const input = field?.querySelector('input[name="color"]');
+    if (!field || !input) return;
+    container.innerHTML = "";
+    colorOptions.forEach(([name, value]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "color-option";
+      button.dataset.color = value;
+      button.dataset.name = name;
+      button.innerHTML = `<i style="--swatch:${value}"></i><span>${name}</span>`;
+      button.addEventListener("click", () => setColorField(field, value));
+      container.append(button);
+    });
+    setColorField(field, input.value || colorOptions[0][1]);
+  });
+}
+
+function setColorField(scope, value) {
+  const field = scope.closest?.(".color-field") || scope.querySelector?.(".color-field") || scope;
+  const input = field.querySelector('input[name="color"]');
+  if (!input) return;
+  input.value = value || colorOptions[0][1];
+  const activeName = colorName(input.value);
+  field.querySelectorAll(".color-option").forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.color.toLowerCase() === input.value.toLowerCase() || button.dataset.name === activeName,
+    );
+  });
 }
 
 function deleteItem(itemId) {
@@ -393,7 +443,7 @@ async function saveEditedItem(event) {
   const itemId = form.get("id");
   const existing = state.items.find((item) => item.id === itemId);
   if (!existing) return;
-  const productImage = await imageFileToDataUrl(form.get("productImage"), 1100);
+  const productImage = await imageFileToCoverDataUrl(form.get("productImage"), 900, 1200);
   const modelImage = await imageFileToDataUrl(form.get("modelImage"), 1100);
   state.items = state.items.map((item) =>
     item.id === itemId
@@ -414,6 +464,7 @@ async function saveEditedItem(event) {
       : item,
   );
   event.currentTarget.reset();
+  resetFileFields(event.currentTarget);
   $("#editDialog").close();
   renderAll();
   setView("shop");
@@ -433,7 +484,7 @@ function renderBag() {
   const items = state.bag.map((itemId) => state.items.find((item) => item.id === itemId)).filter(Boolean);
   container.innerHTML = "";
   if (!items.length) {
-    container.innerHTML = '<div class="empty">今日衣单是空的。去反向上新里加入今天穿的单品。</div>';
+    container.innerHTML = '<div class="empty">今日衣单是空的，先去反向上新加入单品。</div>';
     return;
   }
   items.forEach((item) => {
@@ -452,7 +503,7 @@ function renderBag() {
 async function checkoutLook(event) {
   event.preventDefault();
   if (!state.bag.length) {
-    showToast("先把今天要穿的单品加入衣单");
+    showToast("先把要穿的单品加入今日衣单");
     return;
   }
   const formElement = event.currentTarget;
@@ -470,8 +521,9 @@ async function checkoutLook(event) {
     showToast("图片读取失败，请重新选择照片");
     return;
   }
+  const lookId = id();
   state.looks.unshift({
-    id: id(),
+    id: lookId,
     date,
     scene,
     note: form.get("note").trim(),
@@ -482,12 +534,14 @@ async function checkoutLook(event) {
   });
   state.bag = [];
   formElement.reset();
+  resetFileFields(formElement);
   $("#lookDate").value = today();
   $("#bagDialog").close();
-  setView("diary");
+  document.activeElement?.blur();
+  setView("diary", { scroll: false });
   renderAll();
   showToast("今日 Look 已入档 +1");
-  requestAnimationFrame(() => $(".diary-entry")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  scrollToLook(lookId);
 }
 
 function renderDiary() {
@@ -505,6 +559,7 @@ function renderDiary() {
     const isLongThought = thought.length > 42;
     const entry = document.createElement("article");
     entry.className = "diary-entry";
+    entry.dataset.lookId = look.id;
     entry.innerHTML = `
       <header>
         <div>
@@ -516,7 +571,7 @@ function renderDiary() {
       ${names.length ? `<div class="tag-row">${names.map((name) => `<span class="tag">${escapeHtml(name)}</span>`).join("")}</div>` : ""}
       ${
         look.photo
-          ? `<div class="diary-photo-frame"><img class="diary-photo" src="${look.photo}" alt="${escapeHtml(look.title || "穿搭照片")}" /></div>`
+          ? `<button class="diary-photo-frame" type="button" aria-label="查看完整穿搭照片"><img class="diary-photo" src="${look.photo}" alt="${escapeHtml(look.title || "穿搭照片")}" /></button>`
           : ""
       }
       ${
@@ -542,7 +597,30 @@ function renderDiary() {
       toggle.setAttribute("aria-label", expanded ? "展开穿搭想法" : "收起穿搭想法");
     });
     entry.querySelector(".diary-more-button").addEventListener("click", () => openLookActions(look.id));
+    entry.querySelector(".diary-photo-frame")?.addEventListener("click", () => openImagePreview(look.photo));
     list.append(entry);
+  });
+}
+
+function openImagePreview(src) {
+  if (!src) return;
+  $("#imagePreview").src = src;
+  $("#imagePreviewDialog").showModal();
+}
+
+function scrollToLook(lookId) {
+  document.activeElement?.blur();
+  const findEntry = () => [...document.querySelectorAll(".diary-entry")].find((entry) => entry.dataset.lookId === lookId);
+  const scroll = () => {
+    const entry = findEntry();
+    if (!entry) return;
+    entry.scrollIntoView({ behavior: "auto", block: "start" });
+    const top = entry.getBoundingClientRect().top + window.scrollY - 70;
+    document.scrollingElement?.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+  };
+  requestAnimationFrame(() => {
+    scroll();
+    [80, 240, 520, 900, 1400].forEach((delay) => setTimeout(scroll, delay));
   });
 }
 
@@ -593,6 +671,7 @@ async function saveEditedLook(event) {
       : look,
   );
   formElement.reset();
+  resetFileFields(formElement);
   $("#lookEditDialog").close();
   renderAll();
   setView("diary");
@@ -745,7 +824,7 @@ async function addItem(event) {
   isAddingItem = true;
   try {
     const form = new FormData(formElement);
-    const productImage = await imageFileToDataUrl(form.get("productImage"), 1100);
+    const productImage = await imageFileToCoverDataUrl(form.get("productImage"), 900, 1200);
     const modelImage = await imageFileToDataUrl(form.get("modelImage"), 1100);
     const newItem = {
       id: id(),
@@ -764,7 +843,9 @@ async function addItem(event) {
     };
     state.items.unshift(newItem);
     formElement.reset();
+    resetFileFields(formElement);
     populateFormTaxonomy();
+    setColorField(formElement, colorOptions[0][1]);
     showCategory(newItem.department, newItem.subcategory);
     showToast("已加入反向商店");
   } finally {
@@ -813,8 +894,9 @@ async function publishJournal(event) {
     showToast("图片读取失败，请重新选择照片");
     return;
   }
+  const lookId = id();
   state.looks.unshift({
-    id: id(),
+    id: lookId,
     date,
     scene,
     title: form.get("title").trim() || defaultLookTitle(scene),
@@ -824,11 +906,13 @@ async function publishJournal(event) {
     itemIds: [],
   });
   formElement.reset();
+  resetFileFields(formElement);
   $("#journalDate").value = today();
-  setView("diary");
+  document.activeElement?.blur();
+  setView("diary", { scroll: false });
   renderAll();
   showToast("已发布到穿搭日记");
-  requestAnimationFrame(() => $(".diary-entry")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  scrollToLook(lookId);
 }
 
 function defaultLookTitle(scene) {
@@ -880,6 +964,41 @@ function imageFileToDataUrl(file, maxSize) {
   });
 }
 
+function imageFileToCoverDataUrl(file, targetWidth, targetHeight) {
+  if (!file || !file.size) return Promise.resolve("");
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = reject;
+      image.onload = () => {
+        const sourceRatio = image.width / image.height;
+        const targetRatio = targetWidth / targetHeight;
+        let sourceWidth = image.width;
+        let sourceHeight = image.height;
+        let sourceX = 0;
+        let sourceY = 0;
+        if (sourceRatio > targetRatio) {
+          sourceWidth = image.height * targetRatio;
+          sourceX = (image.width - sourceWidth) / 2;
+        } else {
+          sourceHeight = image.width / targetRatio;
+          sourceY = (image.height - sourceHeight) / 2;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, targetWidth, targetHeight);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function populateFormTaxonomy() {
   populateDepartmentSelect($("#departmentInput"));
   updateSubcategoryInput();
@@ -913,6 +1032,17 @@ function showToast(message) {
   toast.classList.add("show");
   clearTimeout(showToast.timer);
   showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+}
+
+function updateFileField(input) {
+  const field = input.closest(".file-field");
+  const status = field?.querySelector(".file-status");
+  if (!status) return;
+  status.textContent = input.files?.length ? "已选择照片" : "";
+}
+
+function resetFileFields(scope = document) {
+  scope.querySelectorAll?.('input[type="file"]').forEach(updateFileField);
 }
 
 function sampleImage(title, color, kind = "product") {
@@ -996,6 +1126,10 @@ function bindEvents() {
   $("#editHeroButton").addEventListener("click", () => $("#heroDialog").showModal());
   $("#heroImageInput").addEventListener("change", updateHeroImage);
   $("#clearHeroImage").addEventListener("click", clearHeroImage);
+  $$('input[type="file"]').forEach((input) => {
+    updateFileField(input);
+    input.addEventListener("change", () => updateFileField(input));
+  });
   $("#itemForm").addEventListener("submit", addItem);
   $("#addItemButton").addEventListener("click", addItem);
   $("#editForm").addEventListener("submit", saveEditedItem);
@@ -1021,6 +1155,7 @@ function bindEvents() {
   $("[data-close-category]").addEventListener("click", () => $("#categoryDialog").close());
   $("[data-close-look-action]").addEventListener("click", () => $("#lookActionDialog").close());
   $("[data-close-look-edit]").addEventListener("click", () => $("#lookEditDialog").close());
+  $("[data-close-image-preview]").addEventListener("click", () => $("#imagePreviewDialog").close());
   $("[data-close-bag]").addEventListener("click", () => {
     $("#bagDialog").close();
     updateNav();
@@ -1029,6 +1164,7 @@ function bindEvents() {
 
 function init() {
   populateFormTaxonomy();
+  renderColorFields();
   $("#lookDate").value = today();
   $("#journalDate").value = today();
   bindEvents();

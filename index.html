@@ -7,8 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="反向商店" />
     <title>反向商店</title>
-    <link rel="manifest" href="manifest.json?v=20260517-report3" />
-    <link rel="stylesheet" href="styles.css?v=20260517-report3" />
+    <link rel="manifest" href="manifest.json?v=20260517-polish11" />
+    <link rel="stylesheet" href="styles.css?v=20260517-polish11" />
   </head>
   <body>
     <div class="app" data-active-view="shop">
@@ -72,9 +72,13 @@
             </div>
           </div>
           <form class="journal-form" id="journalForm">
-            <label>
-              今日照片
-              <input name="photo" type="file" accept="image/*" />
+            <label class="file-field">
+              <span>今日照片</span>
+              <span class="file-control">
+                <input name="photo" type="file" accept="image/*" />
+                <span class="file-button">选择照片</span>
+                <span class="file-status"></span>
+              </span>
             </label>
             <div class="form-row">
               <label>
@@ -135,13 +139,21 @@
               <input name="name" placeholder="例：白色心形刺绣 T 恤" required />
             </label>
             <div class="upload-grid">
-              <label>
-                产品图
-                <input name="productImage" type="file" accept="image/*" />
+              <label class="file-field">
+                <span>产品图</span>
+                <span class="file-control">
+                  <input name="productImage" type="file" accept="image/*" />
+                  <span class="file-button">选择图片</span>
+                  <span class="file-status"></span>
+                </span>
               </label>
-              <label>
-                上身图
-                <input name="modelImage" type="file" accept="image/*" />
+              <label class="file-field">
+                <span>上身图</span>
+                <span class="file-control">
+                  <input name="modelImage" type="file" accept="image/*" />
+                  <span class="file-button">选择图片</span>
+                  <span class="file-status"></span>
+                </span>
               </label>
             </div>
             <div class="form-row">
@@ -165,10 +177,11 @@
                   <option>四季</option>
                 </select>
               </label>
-              <label>
-                颜色
-                <input name="color" type="color" value="#f6f1ea" />
-              </label>
+              <fieldset class="color-field">
+                <legend>颜色</legend>
+                <input name="color" type="hidden" value="#f6f1ea" />
+                <div class="color-options" data-color-options></div>
+              </fieldset>
             </div>
             <div class="form-row">
               <label>
@@ -251,9 +264,13 @@
           今日体感
           <input name="note" placeholder="例：轻便、显精神、鞋子不够舒服" />
         </label>
-        <label>
-          今日照片
-          <input name="photo" type="file" accept="image/*" />
+        <label class="file-field">
+          <span>今日照片</span>
+          <span class="file-control">
+            <input name="photo" type="file" accept="image/*" />
+            <span class="file-button">选择照片</span>
+            <span class="file-status"></span>
+          </span>
         </label>
         <button class="dark-button" type="submit">记录今日衣单</button>
       </form>
@@ -309,11 +326,15 @@
         <h2>穿搭记录</h2>
         <span>修正照片、日期、场景和穿搭想法。</span>
       </div>
-      <form class="add-form" id="lookEditForm">
+          <form class="add-form" id="lookEditForm">
         <input name="id" type="hidden" />
-        <label>
-          更换照片
-          <input name="photo" type="file" accept="image/*" />
+        <label class="file-field">
+          <span>更换照片</span>
+          <span class="file-control">
+            <input name="photo" type="file" accept="image/*" />
+            <span class="file-button">选择照片</span>
+            <span class="file-status"></span>
+          </span>
         </label>
         <div class="form-row">
           <label>
@@ -360,13 +381,21 @@
           <input name="name" required />
         </label>
         <div class="upload-grid">
-          <label>
-            更换产品图
-            <input name="productImage" type="file" accept="image/*" />
+          <label class="file-field">
+            <span>更换产品图</span>
+            <span class="file-control">
+              <input name="productImage" type="file" accept="image/*" />
+              <span class="file-button">选择图片</span>
+              <span class="file-status"></span>
+            </span>
           </label>
-          <label>
-            更换上身图
-            <input name="modelImage" type="file" accept="image/*" />
+          <label class="file-field">
+            <span>更换上身图</span>
+            <span class="file-control">
+              <input name="modelImage" type="file" accept="image/*" />
+              <span class="file-button">选择图片</span>
+              <span class="file-status"></span>
+            </span>
           </label>
         </div>
         <div class="form-row">
@@ -390,10 +419,11 @@
               <option>四季</option>
             </select>
           </label>
-          <label>
-            颜色
-            <input name="color" type="color" />
-          </label>
+          <fieldset class="color-field">
+            <legend>颜色</legend>
+            <input name="color" type="hidden" value="#f6f1ea" />
+            <div class="color-options" data-color-options></div>
+          </fieldset>
         </div>
         <div class="form-row">
           <label>
@@ -439,6 +469,11 @@
       </form>
     </dialog>
 
+    <dialog class="image-preview-dialog" id="imagePreviewDialog">
+      <button class="close-button" type="button" data-close-image-preview>×</button>
+      <img id="imagePreview" alt="完整图片预览" />
+    </dialog>
+
     <template id="productTemplate">
       <article class="product-card">
         <button class="product-image" type="button">
@@ -453,6 +488,6 @@
       </article>
     </template>
 
-    <script src="app.js?v=20260517-report3"></script>
+    <script src="app.js?v=20260517-polish11"></script>
   </body>
 </html>
